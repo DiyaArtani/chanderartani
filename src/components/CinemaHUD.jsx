@@ -50,6 +50,15 @@ export function Header({ isPlaying, onTogglePlay, soundEnabled, onToggleSound })
       <div className="mobile-header-actions">
         <button
           type="button"
+          className={`header-play-btn mobile-only ${soundEnabled ? 'playing' : ''}`}
+          onClick={onToggleSound}
+          aria-label={soundEnabled ? 'Mute soundtrack' : 'Play soundtrack'}
+          title={soundEnabled ? 'Mute soundtrack' : 'Play soundtrack'}
+        >
+          {soundEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
+        </button>
+        <button
+          type="button"
           className={`header-play-btn mobile-only ${isPlaying ? 'playing' : ''}`}
           onClick={onTogglePlay}
           aria-label={isPlaying ? 'Pause auto-play film' : 'Play story as a film'}
@@ -79,18 +88,24 @@ export function CinemaReelHUD({ isPlaying, onTogglePlay }) {
       return;
     }
 
-    let lastTime = performance.now();
-    const speedPxPerSec = 95; // gentle, readable documentary pace
+    const startTime = performance.now();
+    let lastTime = startTime;
+    let exactY = window.scrollY;
+    const targetSpeed = 100; // smooth, readable film pace (px/sec)
 
     const step = (now) => {
-      const dt = (now - lastTime) / 1000;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
-      if (window.scrollY >= maxScroll - 2) {
+      if (exactY >= maxScroll - 2) {
         onTogglePlay(false);
         return;
       }
-      window.scrollBy(0, speedPxPerSec * dt);
+      // Gentle ease-in over the first 1.2s so playback starts smoothly
+      const ramp = Math.min(1, (now - startTime) / 1200);
+      const easedRamp = ramp * (2 - ramp);
+      exactY = Math.min(maxScroll, exactY + targetSpeed * easedRamp * dt);
+      window.scrollTo({ top: exactY, behavior: 'instant' });
       rafRef.current = requestAnimationFrame(step);
     };
 
